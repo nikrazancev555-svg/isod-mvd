@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes, viewport-fit=cover">
+    <meta name="theme-color" content="#003366">
+    <meta name="description" content="ИСОД МВД России - Интегрированная Система Обеспечения Деятельности УМВД России по г. Провинция">
+    <meta name="author" content="УМВД России по г. Провинция">
+    <title>ИСОД МВД России - УМВД по г. Провинция</title>
+    
+    <!-- Leaflet для карты -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css" />
+    
+    <!-- Шрифты и иконки -->
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Кастомные стили -->
+    <link rel="stylesheet" href="style.css">
+    
+    <!-- PWA -->
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icons/icon-192.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+</head>
+<body>
+    <div id="app">
+        <!-- ========== ЭКРАН АВТОРИЗАЦИИ ========== -->
+        <div id="login-screen" class="screen active">
+            <div class="login-container">
+                <div class="login-header">
+                    <div class="emblem">
+                        <svg width="80" height="80" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                            <rect width="100" height="100" fill="#003366" rx="10"/>
+                            <text x="50" y="68" font-size="40" text-anchor="middle" fill="white" font-weight="bold" font-family="Arial">МВД</text>
+                        </svg>
+                    </div>
+                    <h1>ИСОД МВД России</h1>
+                    <p>УМВД России по г. Провинция<br>Ленинградской области</p>
+                    <div class="version">Версия 3.0 ULTIMATE</div>
+                </div>
+                <form id="login-form">
+                    <div class="input-group">
+                        <i class="fas fa-user"></i>
+                        <input type="text" id="login-username" placeholder="Логин" autocomplete="off" required>
+                    </div>
+                    <div class="input-group">
+                        <i class="fas fa-lock"></i>
+                        <input type="password" id="login-password" placeholder="Пароль" required>
+                        <i class="fas fa-eye-slash toggle-password"></i>
+                    </div>
+                    <button type="submit" class="btn-login">
+                        <i class="fas fa-sign-in-alt"></i> ВОЙТИ В СИСТЕМУ
+                    </button>
+                </form>
+                <div class="login-footer">
+                    <small>Закрытая система МВД России.<br>Доступ строго по учетным данным.</small>
+                    <div class="system-info">
+                        <span><i class="fas fa-shield-alt"></i> Защищенное соединение</span>
+                        <span><i class="fas fa-lock"></i> ГОСТ 28147-89</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========== ОСНОВНОЙ ИНТЕРФЕЙС ========== -->
+        <div id="main-screen" class="screen">
+            <!-- Верхняя панель -->
+            <div class="top-bar">
+                <button id="menu-toggle" class="icon-btn">
+                    <i class="fas fa-bars"></i>
+                </button>
+                <div class="system-title">
+                    <span class="acronym">ИСОД</span>
+                    <span class="full">МВД России</span>
+                </div>
+                <div class="user-info">
+                    <div class="user-avatar">
+                        <i class="fas fa-user-shield"></i>
+                    </div>
+                    <div class="user-details">
+                        <span id="user-fullname" class="user-name">Загрузка...</span>
+                        <span id="user-role" class="user-role"></span>
+                    </div>
+                </div>
+                <div class="top-actions">
+                    <button id="notifications-btn" class="icon-btn notification-bell">
+                        <i class="fas fa-bell"></i>
+                        <span id="notif-badge" class="badge">0</span>
+                    </button>
+                    <button id="logout-btn-top" class="icon-btn logout-btn">
+                        <i class="fas fa-sign-out-alt"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Боковое меню -->
+            <div id="sidebar" class="sidebar">
+                <div class="sidebar-header">
+                    <div class="sidebar-logo">
+                        <i class="fas fa-balance-scale"></i>
+                        <span>ИСОД МВД</span>
+                    </div>
+                    <button id="close-sidebar" class="icon-btn">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <div class="sidebar-user">
+                    <div class="sidebar-avatar">
+                        <i class="fas fa-user-circle"></i>
+                    </div>
+                    <div class="sidebar-user-info">
+                        <span id="sidebar-username"></span>
+                        <span id="sidebar-userrole"></span>
+                    </div>
+                </div>
+                <nav class="sidebar-nav">
+                    <a href="#" data-tab="dashboard" class="nav-item">
+                        <i class="fas fa-tachometer-alt"></i>
+                        <span>Дашборд</span>
+                        <span class="nav-badge"></span>
+                    </a>
+                    <a href="#" data-tab="search" class="nav-item">
+                        <i class="fas fa-search"></i>
+                        <span>Поиск (ИБД-Ф)</span>
+                    </a>
+                    <div class="nav-divider"></div>
+                    <div class="nav-group">
+                        <div class="nav-group-title">ОПЕРАТИВНАЯ РАБОТА</div>
+                        <a href="#" data-tab="citizens" class="nav-item">
+                            <i class="fas fa-users"></i>
+                            <span>ИБД-Ф</span>
+                        </a>
+                        <a href="#" data-tab="wanted" class="nav-item">
+                            <i class="fas fa-crosshairs"></i>
+                            <span>Следопыт-М</span>
+                        </a>
+                        <a href="#" data-tab="vehicles" class="nav-item">
+                            <i class="fas fa-car"></i>
+                            <span>ГИБДД-М</span>
+                        </a>
+                        <a href="#" data-tab="weapons" class="nav-item">
+                            <i class="fas fa-gun"></i>
+                            <span>СЦУО</span>
+                        </a>
+                    </div>
+                    <div class="nav-group">
+                        <div class="nav-group-title">ДЕЖУРНАЯ ЧАСТЬ</div>
+                        <a href="#" data-tab="incidents" class="nav-item">
+                            <i class="fas fa-exclamation-triangle"></i>
+                            <span>КУСП</span>
+                        </a>
+                        <a href="#" data-tab="map" class="nav-item">
+                            <i class="fas fa-map-marked-alt"></i>
+                            <span>Карта вызовов</span>
+                        </a>
+                        <a href="#" data-tab="duty" class="nav-item">
+                            <i class="fas fa-clock"></i>
+                            <span>Дежурная смена</span>
+                        </a>
+                    </div>
+                    <div class="nav-group">
+                        <div class="nav-group-title">ДОКУМЕНТООБОРОТ</div>
+                        <a href="#" data-tab="documents" class="nav-item">
+                            <i class="fas fa-file-alt"></i>
+                            <span>СЭД</span>
+                        </a>
+                        <a href="#" data-tab="reports" class="nav-item">
+                            <i class="fas fa-chart-line"></i>
+                            <span>МОСТ</span>
+                        </a>
+                        <a href="#" data-tab="applications" class="nav-item">
+                            <i class="fas fa-file-signature"></i>
+                            <span>СПГУ</span>
+                        </a>
+                    </div>
+                    <div class="nav-group">
+                        <div class="nav-group-title">АНАЛИТИКА</div>
+                        <a href="#" data-tab="analytics" class="nav-item">
+                            <i class="fas fa-chart-pie"></i>
+                            <span>Аналитика</span>
+                        </a>
+                        <a href="#" data-tab="statistics" class="nav-item">
+                            <i class="fas fa-chart-bar"></i>
+                            <span>Статистика</span>
+                        </a>
+                    </div>
+                </nav>
+                <div class="sidebar-footer">
+                    <button id="logout-btn" class="sidebar-logout">
+                        <i class="fas fa-sign-out-alt"></i>
+                        <span>Выход из системы</span>
+                    </button>
+                    <div class="sidebar-version">v3.0 ULTIMATE</div>
+                </div>
+            </div>
+
+            <!-- Оверлей для мобильного меню -->
+            <div id="sidebar-overlay" class="sidebar-overlay"></div>
+
+            <!-- Основной контент -->
+            <div class="main-content">
+                <div class="content-wrapper">
+                    
+                    <!-- ========== ВКЛАДКА: ДАШБОРД ========== -->
+                    <div id="dashboard-tab" class="tab-content active">
+                        <div class="page-header">
+                            <h2><i class="fas fa-tachometer-alt"></i> Панель управления</h2>
+                            <div class="header-actions">
+                                <span class="current-date" id="current-date"></span>
+                                <span class="current-time" id="current-time"></span>
+                            </div>
+                        </div>
+                        <div class="stats-grid" id="dashboard-stats">
+                            <div class="stat-card loading">
+                                <div class="stat-icon"><i class="fas fa-spinner fa-pulse"></i></div>
+                                <div class="stat-value">--</div>
+                                <div class="stat-label">Загрузка...</div>
+                            </div>
+                        </div>
+                        <div class="dashboard-widgets">
+                            <div class="widget widget-incidents">
+                                <div class="widget-header">
+                                    <h3><i class="fas fa-chart-line"></i> Динамика происшествий</h3>
+                                    <select id="chart-period">
+                                        <option value="7">За неделю</option>
+                                        <option value="30" selected>За месяц</option>
+                                        <option value="90">За квартал</option>
+                                    </select>
+                                </div>
+                                <div class="widget-body">
+                                    <canvas id="incidents-chart" height="250"></canvas>
+                                </div>
+                            </div>
+                            <div class="widget widget-types">
+                                <div class="widget-header">
+                                    <h3><i class="fas fa-chart-pie"></i> Типы происшествий</h3>
+                                </div>
+                                <div class="widget-body">
+                                    <canvas id="types-chart" height="250"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ========== ВКЛАДКА: ПОИСК ========== -->
+                    <div id="search-tab" class="tab-content">
+                        <div class="page-header">
+                            <h2><i class="fas fa-search"></i> Расширенный поиск (ИБД-Ф)</h2>
+                        </div>
+                        <div class="card">
+                            <div class="card-body">
+                                <div class="search-advanced">
+                                    <div class="search-input-wrapper">
+                                        <i class="fas fa-search"></i>
+                                        <input type="text" id="global-search-input" placeholder="Поиск по ФИО, паспорту, номеру авто, адресу, телефону..." autocomplete="off">
+                                        <button id="global-search-btn" class="btn-primary">Найти</button>
+                                    </div>
+                                    <div class="search-filters">
+                                        <label class="checkbox-label">
+                                            <input type="checkbox" value="citizens" checked> Граждане
+                                        </label>
+                                        <label class="checkbox-label">
+                                            <input type="checkbox" value="vehicles" checked> Автомобили
+                                        </label>
+                                        <label class="checkbox-label">
+                                            <input type="checkbox" value="incidents" checked> Происшествия
+                                        </label>
+                                        <label class="checkbox-label">
+                                            <input type="checkbox" value="weapons" checked> Оружие
+                                        </label>
+                                        <label class="checkbox-label">
+                                            <input type="checkbox" value="wanted" checked> Розыск
+                                        </label>
+                                    </div>
+                                </div>
+                                <div id="search-results" class="search-results">
+                                    <div class="empty-state">
+                                        <i class="fas fa-search"></i>
+                                        <p>Введите поисковый запрос</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ========== ВКЛАДКА: ИБД-Ф (ГРАЖДАНЕ) ========== -->
+                    <div id="citizens-tab" class="tab-content">
+                        <div class="page-header">
+                            <h2><i class="fas fa-users"></i> ИБД-Ф - База граждан</h2>
+                            <button class="btn-primary" onclick="showCitizenModal()">
+                                <i class="fas fa-plus"></i> Добавить гражданина
+                            </button>
+                        </div>
+                        <div class="card">
+                            <div class="card-header">
+                                <div class="search-bar">
+                                    <i class="fas fa-search"></i>
+                                    <input type="text" id="citizen-search" placeholder="Поиск по ФИО, никнейму, паспорту..." onkeyup="debouncedSearchCitizens()">
+                                </div>
+                                <div class="filter-bar">
+                                    <select id="citizen-sort" onchange="loadCitizens()">
+                                        <option value="created_at">По дате добавления</option>
+                                        <option value="full_name">По ФИО</option>
+                                        <option value="nickname">По никнейму</option>
+                                        <option value="birth_date">По дате рождения</option>
+                                    </select>
+                                    <select id="citizen-order" onchange="loadCitizens()">
+                                        <option value="DESC">По убыванию</option>
+                                        <option value="ASC">По возрастанию</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="table-container">
+                                <table class="data-table" id="citizens-table">
+                                    <thead>
+                                        <tr><th>ФИО</th><th>Никнейм</th><th>Паспорт</th><th>Телефон</th><th>Авто</th><th>Оружие</th><th>Статус</th><th></th></tr>
+                                    </thead>
+                                    <tbody id="citizens-list">
+                                        <tr><td colspan="8" class="text-center">Загрузка...</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="pagination" id="citizens-pagination"></div>
+                        </div>
+                    </div>
+
+                    <!-- ========== ВКЛАДКА: РОЗЫСК ========== -->
+                    <div id="wanted-tab" class="tab-content">
+                        <div class="page-header">
+                            <h2><i class="fas fa-crosshairs"></i> Следопыт-М - Розыск</h2>
+                            <button class="btn-primary" onclick="showWantedModal()">
+                                <i class="fas fa-plus"></i> Объявить в розыск
+                            </button>
+                        </div>
+                        <div class="card">
+                            <div class="card-header">
+                                <div class="filter-bar">
+                                    <select id="wanted-category-filter" onchange="loadWanted()">
+                                        <option value="all">Все категории</option>
+                                        <option value="федеральный">Федеральный</option>
+                                        <option value="межрегиональный">Межрегиональный</option>
+                                        <option value="местный">Местный</option>
+                                    </select>
+                                    <select id="wanted-priority-filter" onchange="loadWanted()">
+                                        <option value="all">Все приоритеты</option>
+                                        <option value="особой важности">Особой важности</option>
+                                        <option value="высший">Высший</option>
+                                        <option value="средний">Средний</option>
+                                        <option value="низкий">Низкий</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div id="wanted-list" class="wanted-grid">
+                                <div class="loading-spinner">Загрузка...</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ========== ВКЛАДКА: ГИБДД ========== -->
+                    <div id="vehicles-tab" class="tab-content">
+                        <div class="page-header">
+                            <h2><i class="fas fa-car"></i> ФИС ГИБДД-М</h2>
+                            <button class="btn-primary" onclick="showVehicleModal()">
+                                <i class="fas fa-plus"></i> Добавить авто
+                            </button>
+                        </div>
+                        <div class="card">
+                            <div class="card-header">
+                                <div class="search-bar">
+                                    <i class="fas fa-search"></i>
+                                    <input type="text" id="vehicle-search" placeholder="Госномер, марка, модель, VIN..." onkeyup="searchVehicles()">
+                                </div>
+                            </div>
+                            <div id="vehicle-result" class="vehicle-result"></div>
+                        </div>
+                        <div class="card">
+                            <div class="card-header">
+                                <h3><i class="fas fa-car-crash"></i> Угнанные автомобили</h3>
+                            </div>
+                            <div id="stolen-vehicles-list" class="vehicles-list"></div>
+                        </div>
+                    </div>
+
+                    <!-- ========== ВКЛАДКА: ОРУЖИЕ ========== -->
+                    <div id="weapons-tab" class="tab-content">
+                        <div class="page-header">
+                            <h2><i class="fas fa-gun"></i> СЦУО - Оружие</h2>
+                            <button class="btn-primary" onclick="showWeaponModal()">
+                                <i class="fas fa-plus"></i> Добавить оружие
+                            </button>
+                        </div>
+                        <div class="card">
+                            <div class="card-header">
+                                <div class="search-bar">
+                                    <i class="fas fa-search"></i>
+                                    <input type="text" id="weapon-search" placeholder="Серийный номер, модель..." onkeyup="searchWeapons()">
+                                </div>
+                            </div>
+                            <div id="weapons-list" class="weapons-list"></div>
+                        </div>
+                    </div>
+
+                    <!-- ========== ВКЛАДКА: КУСП ========== -->
+                    <div id="incidents-tab" class="tab-content">
+                        <div class="page-header">
+                            <h2><i class="fas fa-exclamation-triangle"></i> КУСП - Книга учёта сообщений</h2>
+                            <button class="btn-primary" onclick="showIncidentModal()">
+                                <i class="fas fa-plus"></i> Создать заявку
+                            </button>
+                        </div>
+                        <div class="card">
+                            <div class="card-header">
+                                <div class="filter-bar">
+                                    <select id="incident-status-filter" onchange="loadIncidents()">
+                                        <option value="all">Все статусы</option>
+                                        <option value="Зарегистрировано">Зарегистрировано</option>
+                                        <option value="В работе">В работе</option>
+                                        <option value="На контроле">На контроле</option>
+                                        <option value="Закрыто">Закрыто</option>
+                                    </select>
+                                    <select id="incident-priority-filter" onchange="loadIncidents()">
+                                        <option value="all">Все приоритеты</option>
+                                        <option value="Высший">Высший</option>
+                                        <option value="Средний">Средний</option>
+                                        <option value="Низкий">Низкий</option>
+                                    </select>
+                                    <input type="date" id="incident-date-from" placeholder="С даты">
+                                    <input type="date" id="incident-date-to" placeholder="По дату">
+                                    <button class="btn-secondary" onclick="exportIncidents()">
+                                        <i class="fas fa-file-excel"></i> Экспорт
+                                    </button>
+                                </div>
+                            </div>
+                            <div id="incidents-list" class="incidents-list"></div>
+                            <div class="pagination" id="incidents-pagination"></div>
+                        </div>
+                    </div>
+
+                    <!-- ========== ВКЛАДКА: КАРТА ========== -->
+                    <div id="map-tab" class="tab-content">
+                        <div class="page-header">
+                            <h2><i class="fas fa-map-marked-alt"></i> Карта происшествий</h2>
+                            <div class="map-legend">
+                                <span><i class="fas fa-circle" style="color:#dc3545"></i> Высший</span>
+                                <span><i class="fas fa-circle" style="color:#fd7e14"></i> Средний</span>
+                                <span><i class="fas fa-circle" style="color:#28a745"></i> Низкий</span>
+                                <span><i class="fas fa-circle" style="color:#6c757d"></i> Закрыто</span>
+                            </div>
+                        </div>
+                        <div class="card full-width">
+                            <div id="map" class="map-container"></div>
+                        </div>
+                        <div class="card">
+                            <div class="card-header">
+                                <h3><i class="fas fa-list"></i> Активные вызовы</h3>
+                            </div>
+                            <div id="map-incidents-list" class="active-incidents-list"></div>
+                        </div>
+                    </div>
+
+                    <!-- ========== ВКЛАДКА: ДЕЖУРНАЯ СМЕНА ========== -->
+                    <div id="duty-tab" class="tab-content">
+                        <div class="page-header">
+                            <h2><i class="fas fa-clock"></i> Дежурная смена</h2>
+                        </div>
+                        <div class="card duty-card">
+                            <div class="card-header">
+                                <h3><i class="fas fa-server"></i> Текущая смена</h3>
+                            </div>
+                            <div id="duty-status" class="card-body">
+                                <div class="loading-spinner">Загрузка...</div>
+                            </div>
+                            <div id="duty-form" class="card-body duty-form" style="display:none">
+                                <div class="form-group">
+                                    <label><i class="fas fa-id-card"></i> Server ID</label>
+                                    <input type="text" id="server-id" placeholder="Введите Server ID" class="form-control">
+                                </div>
+                                <div class="form-group">
+                                    <label><i class="fas fa-calendar-alt"></i> Тип смены</label>
+                                    <select id="shift-type" class="form-control">
+                                        <option value="дневная">Дневная (08:00-20:00)</option>
+                                        <option value="ночная">Ночная (20:00-08:00)</option>
+                                        <option value="суточная">Суточная</option>
+                                    </select>
+                                </div>
+                                <button class="btn-primary" onclick="startDuty()">
+                                    <i class="fas fa-play"></i> Начать смену
+                                </button>
+                            </div>
+                        </div>
+                        <div class="card">
+                            <div class="card-header">
+                                <h3><i class="fas fa-history"></i> Журнал смен</h3>
+                            </div>
+                            <div id="duty-history" class="duty-history"></div>
+                        </div>
+                    </div>
+
+                    <!-- ========== ВКЛАДКА: СЭД ========== -->
+                    <div id="documents-tab" class="tab-content">
+                        <div class="page-header">
+                            <h2><i class="fas fa-file-alt"></i> СЭД - Документы</h2>
+                            <button class="btn-primary" onclick="showDocumentModal()">
+                                <i class="fas fa-plus"></i> Создать документ
+                            </button>
+                        </div>
+                        <div class="card">
+                            <div class="card-header">
+                                <div class="filter-bar">
+                                    <select id="doc-status-filter" onchange="loadDocuments()">
+                                        <option value="all">Все статусы</option>
+                                        <option value="Черновик">Черновик</option>
+                                        <option value="Подписан">Подписан</option>
+                                        <option value="Архив">Архив</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div id="documents-list" class="documents-list"></div>
+                        </div>
+                    </div>
+
+                    <!-- ========== ВКЛАДКА: МОСТ ========== -->
+                    <div id="reports-tab" class="tab-content">
+                        <div class="page-header">
+                            <h2><i class="fas fa-chart-line"></i> МОСТ - Отчёты</h2>
+                            <button class="btn-primary" onclick="showReportModal()">
+                                <i class="fas fa-plus"></i> Создать отчёт
+                            </button>
+                        </div>
+                        <div class="card">
+                            <div class="card-header">
+                                <div class="tabs small">
+                                    <button class="tab-btn active" data-reports="inbox">Входящие</button>
+                                    <button class="tab-btn" data-reports="outbox">Исходящие</button>
+                                </div>
+                            </div>
+                            <div id="reports-list" class="reports-list"></div>
+                        </div>
+                    </div>
+
+                    <!-- ========== ВКЛАДКА: СПГУ ========== -->
+                    <div id="applications-tab" class="tab-content">
+                        <div class="page-header">
+                            <h2><i class="fas fa-file-signature"></i> СПГУ - Заявления граждан</h2>
+                            <button class="btn-primary" onclick="showApplicationModal()">
+                                <i class="fas fa-plus"></i> Новое заявление
+                            </button>
+                        </div>
+                        <div class="card">
+                            <div class="card-header">
+                                <div class="filter-bar">
+                                    <select id="app-status-filter" onchange="loadApplications()">
+                                        <option value="all">Все статусы</option>
+                                        <option value="На рассмотрении">На рассмотрении</option>
+                                        <option value="В работе">В работе</option>
+                                        <option value="Исполнено">Исполнено</option>
+                                        <option value="Отказано">Отказано</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div id="applications-list" class="applications-list"></div>
+                        </div>
+                    </div>
+
+                    <!-- ========== ВКЛАДКА: АНАЛИТИКА ========== -->
+                    <div id="analytics-tab" class="tab-content">
+                        <div class="page-header">
+                            <h2><i class="fas fa-chart-pie"></i> Аналитика и статистика</h2>
+                            <div class="header-actions">
+                                <button class="btn-secondary" onclick="exportAnalytics()">
+                                    <i class="fas fa-download"></i> Экспорт
+                                </button>
+                            </div>
+                        </div>
+                        <div class="analytics-grid">
+                            <div class="card">
+                                <div class="card-header"><h3>Общая статистика</h3></div>
+                                <div id="analytics-summary" class="card-body"></div>
+                            </div>
+                            <div class="card">
+                                <div class="card-header"><h3>Эффективность сотрудников</h3></div>
+                                <div id="analytics-officers" class="card-body"></div>
+                            </div>
+                            <div class="card full-width">
+                                <div class="card-header"><h3>Динамика раскрываемости</h3></div>
+                                <div class="card-body"><canvas id="clearance-chart" height="200"></canvas></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ========== ВКЛАДКА: СТАТИСТИКА ========== -->
+                    <div id="statistics-tab" class="tab-content">
+                        <div class="page-header">
+                            <h2><i class="fas fa-chart-bar"></i> Подробная статистика</h2>
+                        </div>
+                        <div class="card">
+                            <div class="card-header"><h3>Статистика по отделам</h3></div>
+                            <div id="dept-stats" class="card-body"></div>
+                        </div>
+                        <div class="card">
+                            <div class="card-header"><h3>Рейтинг сотрудников</h3></div>
+                            <div id="rating-stats" class="card-body"></div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== МОДАЛЬНЫЕ ОКНА ========== -->
+    <div id="modal" class="modal">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3 id="modal-title">Modal Title</h3>
+                    <button class="modal-close">&times;</button>
+                </div>
+                <div class="modal-body" id="modal-body">
+                    <!-- Динамическое содержимое -->
+                </div>
+                <div class="modal-footer">
+                    <button class="btn-secondary modal-cancel">Отмена</button>
+                    <button class="btn-primary modal-submit">Подтвердить</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== УВЕДОМЛЕНИЯ ========== -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- ========== ЗАГРУЗЧИК ========== -->
+    <div id="global-loader" class="global-loader" style="display:none">
+        <div class="loader-content">
+            <div class="loader-spinner"></div>
+            <p>Загрузка...</p>
+        </div>
+    </div>
+
+    <!-- ========== СКРИПТЫ ========== -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
